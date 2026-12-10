@@ -10,65 +10,108 @@ class ContactsScreen extends StatefulWidget {
 }
 
 class _ContactsScreenState extends State<ContactsScreen> {
-  Future<void> _ouvrirFormulaire({int? index}) async {
-    final formKey = GlobalKey<FormState>();
-    var nom = index == null ? '' : widget.contacts[index];
-    final modification = index != null;
-
-    final nomValide = await showDialog<String>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(
-          modification ? 'Modifier le contact' : 'Ajouter un contact',
+  Future<void> _ajouterContact() async {
+    final nom = await Navigator.of(context).push<String>(
+      MaterialPageRoute<String>(
+        builder: (_) => const FormulaireContactScreen(
+          titre: 'Ajouter un contact',
+          bouton: 'Ajouter',
         ),
-        content: Form(
-          key: formKey,
-          child: TextFormField(
-            initialValue: nom,
-            autofocus: true,
-            decoration: const InputDecoration(labelText: 'Nom'),
-            onChanged: (valeur) => nom = valeur.trim(),
-            validator: (valeur) => (valeur ?? '').trim().isEmpty
-                ? 'Entre le nom du contact.'
-                : null,
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Annuler'),
-          ),
-          FilledButton(
-            onPressed: () {
-              if (formKey.currentState!.validate()) {
-                Navigator.of(dialogContext).pop(nom);
-              }
-            },
-            child: Text(modification ? 'Enregistrer' : 'Ajouter'),
-          ),
-        ],
       ),
     );
 
-    if (!mounted || nomValide == null) return;
-
-    setState(() {
-      if (index == null) {
-        widget.contacts.add(nomValide);
-      } else {
-        widget.contacts[index] = nomValide;
-      }
-    });
+    if (!mounted || nom == null) return;
+    setState(() => widget.contacts.add(nom));
   }
 
-  Future<void> _supprimerContact(int index) async {
-    final nom = widget.contacts[index];
+  void _ouvrirContact(int index) {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => DetailContactScreen(
+          nom: widget.contacts[index],
+          onModifier: (nom) {
+            setState(() => widget.contacts[index] = nom);
+          },
+          onSupprimer: () {
+            setState(() => widget.contacts.removeAt(index));
+          },
+        ),
+      ),
+    );
+  }
 
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('Mes contacts')),
+      body: widget.contacts.isEmpty
+          ? const Center(child: Text('Aucun contact pour le moment.'))
+          : ListView.builder(
+              padding: const EdgeInsets.only(bottom: 88),
+              itemCount: widget.contacts.length,
+              itemBuilder: (context, index) => ListTile(
+                leading: const Icon(Icons.person_outline),
+                title: Text(widget.contacts[index]),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => _ouvrirContact(index),
+              ),
+            ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _ajouterContact,
+        icon: const Icon(Icons.person_add),
+        label: const Text('Ajouter un contact'),
+      ),
+    );
+  }
+}
+
+class DetailContactScreen extends StatefulWidget {
+  const DetailContactScreen({
+    super.key,
+    required this.nom,
+    required this.onModifier,
+    required this.onSupprimer,
+  });
+
+  final String nom;
+  final ValueChanged<String> onModifier;
+  final VoidCallback onSupprimer;
+
+  @override
+  State<DetailContactScreen> createState() => _DetailContactScreenState();
+}
+
+class _DetailContactScreenState extends State<DetailContactScreen> {
+  late String _nom;
+
+  @override
+  void initState() {
+    super.initState();
+    _nom = widget.nom;
+  }
+
+  Future<void> _modifierContact() async {
+    final nomModifie = await Navigator.of(context).push<String>(
+      MaterialPageRoute<String>(
+        builder: (_) => FormulaireContactScreen(
+          titre: 'Modifier le contact',
+          bouton: 'Enregistrer',
+          nomInitial: _nom,
+        ),
+      ),
+    );
+
+    if (!mounted || nomModifie == null) return;
+    setState(() => _nom = nomModifie);
+    widget.onModifier(nomModifie);
+  }
+
+  Future<void> _supprimerContact() async {
     final confirme = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: const Text('Supprimer le contact ?'),
-        content: Text('Veux-tu supprimer $nom de tes contacts ?'),
+        content: Text('Veux-tu supprimer $_nom de tes contacts ?'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
@@ -83,44 +126,94 @@ class _ContactsScreenState extends State<ContactsScreen> {
     );
 
     if (!mounted || confirme != true) return;
-
-    setState(() {
-      widget.contacts.removeAt(index);
-    });
+    widget.onSupprimer();
+    Navigator.of(context).pop();
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Mes contacts')),
-      body: widget.contacts.isEmpty
-          ? const Center(child: Text('Aucun contact pour le moment.'))
-          : ListView.builder(
-              itemCount: widget.contacts.length,
-              itemBuilder: (context, index) => ListTile(
-                leading: const Icon(Icons.person_outline),
-                title: Text(widget.contacts[index]),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.edit_outlined),
-                      tooltip: 'Modifier le contact',
-                      onPressed: () => _ouvrirFormulaire(index: index),
-                    ),
-                    IconButton(
-                      icon: const Icon(Icons.delete_outline),
-                      tooltip: 'Supprimer le contact',
-                      onPressed: () => _supprimerContact(index),
-                    ),
-                  ],
-                ),
-              ),
+      appBar: AppBar(title: const Text('Détail du contact')),
+      body: ListView(
+        padding: const EdgeInsets.all(24),
+        children: [
+          ListTile(
+            leading: const Icon(Icons.person_outline),
+            title: Text(_nom),
+          ),
+          const SizedBox(height: 16),
+          FilledButton.icon(
+            onPressed: _modifierContact,
+            icon: const Icon(Icons.edit_outlined),
+            label: const Text('Modifier'),
+          ),
+          const SizedBox(height: 12),
+          OutlinedButton.icon(
+            onPressed: _supprimerContact,
+            icon: const Icon(Icons.delete_outline),
+            label: const Text('Supprimer'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class FormulaireContactScreen extends StatefulWidget {
+  const FormulaireContactScreen({
+    super.key,
+    required this.titre,
+    required this.bouton,
+    this.nomInitial = '',
+  });
+
+  final String titre;
+  final String bouton;
+  final String nomInitial;
+
+  @override
+  State<FormulaireContactScreen> createState() =>
+      _FormulaireContactScreenState();
+}
+
+class _FormulaireContactScreenState extends State<FormulaireContactScreen> {
+  final _formKey = GlobalKey<FormState>();
+  late String _nom;
+
+  void _enregistrer() {
+    final formulaire = _formKey.currentState!;
+    if (!formulaire.validate()) return;
+
+    formulaire.save();
+    Navigator.of(context).pop(_nom);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.titre)),
+      body: Form(
+        key: _formKey,
+        child: ListView(
+          padding: const EdgeInsets.all(24),
+          children: [
+            TextFormField(
+              initialValue: widget.nomInitial,
+              decoration: const InputDecoration(labelText: 'Nom du contact'),
+              textCapitalization: TextCapitalization.words,
+              validator: (valeur) => (valeur ?? '').trim().isEmpty
+                  ? 'Entre le nom du contact.'
+                  : null,
+              onSaved: (valeur) => _nom = valeur!.trim(),
+              onFieldSubmitted: (_) => _enregistrer(),
             ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: () => _ouvrirFormulaire(),
-        icon: const Icon(Icons.person_add),
-        label: const Text('Ajouter un contact'),
+            const SizedBox(height: 24),
+            FilledButton(
+              onPressed: _enregistrer,
+              child: Text(widget.bouton),
+            ),
+          ],
+        ),
       ),
     );
   }
