@@ -10,17 +10,21 @@ class ContactsScreen extends StatefulWidget {
 }
 
 class _ContactsScreenState extends State<ContactsScreen> {
-  Future<void> _ajouterContact() async {
+  Future<void> _ouvrirFormulaire({int? index}) async {
     final formKey = GlobalKey<FormState>();
-    var nom = '';
+    var nom = index == null ? '' : widget.contacts[index];
+    final modification = index != null;
 
-    final nouveauContact = await showDialog<String>(
+    final nomValide = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Ajouter un contact'),
+        title: Text(
+          modification ? 'Modifier le contact' : 'Ajouter un contact',
+        ),
         content: Form(
           key: formKey,
           child: TextFormField(
+            initialValue: nom,
             autofocus: true,
             decoration: const InputDecoration(labelText: 'Nom'),
             onChanged: (valeur) => nom = valeur.trim(),
@@ -40,14 +44,21 @@ class _ContactsScreenState extends State<ContactsScreen> {
                 Navigator.of(dialogContext).pop(nom);
               }
             },
-            child: const Text('Ajouter'),
+            child: Text(modification ? 'Enregistrer' : 'Ajouter'),
           ),
         ],
       ),
     );
 
-    if (!mounted || nouveauContact == null) return;
-    setState(() => widget.contacts.add(nouveauContact));
+    if (!mounted || nomValide == null) return;
+
+    setState(() {
+      if (index == null) {
+        widget.contacts.add(nomValide);
+      } else {
+        widget.contacts[index] = nomValide;
+      }
+    });
   }
 
   @override
@@ -61,10 +72,15 @@ class _ContactsScreenState extends State<ContactsScreen> {
               itemBuilder: (context, index) => ListTile(
                 leading: const Icon(Icons.person_outline),
                 title: Text(widget.contacts[index]),
+                trailing: IconButton(
+                  icon: const Icon(Icons.edit_outlined),
+                  tooltip: 'Modifier le contact',
+                  onPressed: () => _ouvrirFormulaire(index: index),
+                ),
               ),
             ),
       floatingActionButton: FloatingActionButton.extended(
-        onPressed: _ajouterContact,
+        onPressed: () => _ouvrirFormulaire(),
         icon: const Icon(Icons.person_add),
         label: const Text('Ajouter un contact'),
       ),
