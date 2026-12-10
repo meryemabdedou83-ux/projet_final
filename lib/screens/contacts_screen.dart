@@ -61,6 +61,34 @@ class _ContactsScreenState extends State<ContactsScreen> {
     });
   }
 
+  Future<void> _supprimerContact(int index) async {
+    final nom = widget.contacts[index];
+
+    final confirme = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Supprimer le contact ?'),
+        content: Text('Veux-tu supprimer $nom de tes contacts ?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Annuler'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Supprimer'),
+          ),
+        ],
+      ),
+    );
+
+    if (!mounted || confirme != true) return;
+
+    setState(() {
+      widget.contacts.removeAt(index);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -72,10 +100,20 @@ class _ContactsScreenState extends State<ContactsScreen> {
               itemBuilder: (context, index) => ListTile(
                 leading: const Icon(Icons.person_outline),
                 title: Text(widget.contacts[index]),
-                trailing: IconButton(
-                  icon: const Icon(Icons.edit_outlined),
-                  tooltip: 'Modifier le contact',
-                  onPressed: () => _ouvrirFormulaire(index: index),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      icon: const Icon(Icons.edit_outlined),
+                      tooltip: 'Modifier le contact',
+                      onPressed: () => _ouvrirFormulaire(index: index),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.delete_outline),
+                      tooltip: 'Supprimer le contact',
+                      onPressed: () => _supprimerContact(index),
+                    ),
+                  ],
                 ),
               ),
             ),
